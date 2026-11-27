@@ -1,0 +1,49 @@
+@api = http://localhost:7778/api
+@adminEmail = admin-prueba@example.com
+@adminPassword = AdminPrueba123!
+@productId = 1
+
+### Listar catálogo (público)
+GET {{api}}/products
+
+### Obtener un producto por ID (público)
+GET {{api}}/products/{{productId}}
+
+### Iniciar sesión como administrador
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Crear producto (requiere administrador)
+# @name createdProduct
+POST {{api}}/products
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nombre": "Mouse de prueba CRUD",
+  "precio": 35990,
+  "imagen": "https://raw.githubusercontent.com/axbrogi23/AkumaTech_SpringBoot/main/src/assets/img/mouse_logitech_whiteee.png",
+  "descripcion": "Producto creado para probar el CRUD desde REST Client."
+}
+
+### Actualizar el producto creado (requiere administrador)
+PUT {{api}}/products/{{createdProduct.response.body.$.id}}
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nombre": "Mouse de prueba CRUD actualizado",
+  "precio": 37990,
+  "imagen": "https://raw.githubusercontent.com/axbrogi23/AkumaTech_SpringBoot/main/src/assets/img/mouse_logitech_whiteee.png",
+  "descripcion": "Producto actualizado para probar el CRUD desde REST Client."
+}
+
+### Eliminar el producto creado (requiere administrador; eliminación permanente)
+DELETE {{api}}/products/{{createdProduct.response.body.$.id}}
+Authorization: Bearer {{loginAdmin.response.body.$.token}}

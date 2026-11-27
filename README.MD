@@ -280,7 +280,7 @@ Para listar el catálogo, envía `GET http://localhost:7778/api/products`; no re
 - `PUT http://localhost:7778/api/products/{id}` para reemplazar los campos de un producto.
 - `DELETE http://localhost:7778/api/products/{id}` para eliminarlo.
 
-El archivo [client.http](./client.http) contiene ejemplos equivalentes para REST Client en VS Code. Sustituye sus valores de prueba por credenciales locales.
+El archivo [productos.http](./productos.http) incluye solicitudes de REST Client para listar, consultar, crear, actualizar y eliminar productos. Reemplaza el correo y la contraseña de ejemplo del administrador antes de enviar el login. [client.http](./client.http) contiene las solicitudes de autenticación y usuarios.
 
 ## Persistencia y migraciones
 
