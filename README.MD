@@ -25,6 +25,7 @@ Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrad
 - Contraseñas codificadas con BCrypt.
 - Emisión de JWT con expiración de 24 horas.
 - Consulta de usuarios y desactivación lógica, protegidas para administradores.
+- Catálogo de productos con operaciones CRUD; las escrituras requieren administrador.
 - Persistencia de usuarios en PostgreSQL y migraciones con Flyway.
 
 ## Arquitectura e integración
@@ -32,17 +33,22 @@ Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrad
 ```mermaid
 flowchart LR
     Browser[React + Vite<br/>localhost:5173] -->|POST register / login| API[Spring Boot<br/>localhost:7778]
+    Browser -.->|GET /api/products pendiente de integrar| API
     API --> Auth[AuthController / AuthService]
     Auth --> JWT[JwtService]
     Auth --> Repo[UserRepository]
+    API --> Products[ProductController / ProductService]
     Repo --> DB[(PostgreSQL<br/>localhost:5432/authdb)]
+    Products --> DB
     Browser --> Local[localStorage<br/>sesión, catálogo, carrito y pedidos]
     Admin[Postman] -->|GET /users y DELETE /delete/{email}<br/>Bearer JWT de administrador| API
 ```
 
 La URL base de la API es `http://localhost:7778/api/auth`. El frontend la lee de `VITE_API_URL`; si no se define, usa esa URL por defecto.
 
-La integración frontend-backend actualmente cubre **registro e inicio de sesión**. El frontend guarda el JWT recibido al iniciar sesión. Aunque el backend también expone consulta y desactivación de usuarios para administradores, esas operaciones se prueban directamente con Postman; los paneles del frontend trabajan con datos locales y no están conectados a esos endpoints. El rol de administrador local del frontend es independiente del campo `admin` de PostgreSQL.
+La integración frontend-backend actualmente cubre **registro e inicio de sesión**. El frontend guarda el JWT recibido al iniciar sesión. El frontend todavía carga y modifica su catálogo desde `localStorage`; aún no consume los endpoints de productos. La API de productos puede probarse directamente con Postman: las lecturas son públicas y las escrituras requieren un JWT de administrador.
+
+El backend también expone consulta y desactivación de usuarios para administradores. Los paneles de administración del frontend trabajan con datos locales y no están conectados a esos endpoints. El rol de administrador local del frontend es independiente del campo `admin` de PostgreSQL.
 
 El formulario de registro del frontend envía solamente email y contraseña. El backend devuelve un JWT al registrar, pero el frontend solicita iniciar sesión para establecer la sesión local.
 
@@ -163,14 +169,19 @@ El backend permite CORS para `localhost` y `127.0.0.1` en los puertos `5173` y `
 
 ## API REST
 
-URL base: `http://localhost:7778/api/auth`
+URL base de autenticación: `http://localhost:7778/api/auth`. URL base del catálogo: `http://localhost:7778/api/products`.
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| `POST` | `/register` | Público | Registra un usuario y devuelve un JWT. |
-| `POST` | `/login` | Público | Valida credenciales y devuelve un JWT. |
-| `GET` | `/users` | Administrador | Devuelve usuarios y su estado activo. |
-| `DELETE` | `/delete/{email}` | Administrador | Desactiva al usuario sin borrar el registro. |
+| `POST` | `/api/auth/register` | Público | Registra un usuario y devuelve un JWT. |
+| `POST` | `/api/auth/login` | Público | Valida credenciales y devuelve un JWT. |
+| `GET` | `/api/auth/users` | Administrador | Devuelve usuarios y su estado activo. |
+| `DELETE` | `/api/auth/delete/{email}` | Administrador | Desactiva al usuario sin borrar el registro. |
+| `GET` | `/api/products` | Público | Lista el catálogo ordenado por ID. |
+| `GET` | `/api/products/{id}` | Público | Devuelve un producto. |
+| `POST` | `/api/products` | Administrador | Crea un producto. |
+| `PUT` | `/api/products/{id}` | Administrador | Reemplaza los datos de un producto. |
+| `DELETE` | `/api/products/{id}` | Administrador | Elimina un producto. |
 
 Registro e inicio de sesión reciben:
 
@@ -199,6 +210,31 @@ Respuestas habituales:
 | `404` | No se encontró un usuario activo para desactivar. |
 | `409` | El email ya está registrado. |
 
+### CRUD de productos
+
+Las rutas de productos usan el prefijo `http://localhost:7778/api/products`. El cuerpo para crear o actualizar un producto es:
+
+```json
+{
+  "nombre": "Mouse Gamer",
+  "precio": 49990,
+  "imagen": "https://ejemplo.com/mouse.png",
+  "descripcion": "Mouse inalámbrico para gaming."
+}
+```
+
+`nombre` e `imagen` son obligatorios; `precio` debe ser un entero positivo. `descripcion` puede quedar vacía. La respuesta mantiene los nombres de campos que ya utiliza el frontend: `id`, `nombre`, `precio`, `imagen` y `descripcion`.
+
+| Operación | Solicitud | Respuesta |
+|---|---|---|
+| Listar | `GET /api/products` | `200 OK`, arreglo de productos |
+| Consultar | `GET /api/products/{id}` | `200 OK` o `404 Not Found` |
+| Crear | `POST /api/products` | `201 Created` y producto creado |
+| Actualizar | `PUT /api/products/{id}` | `200 OK` o `404 Not Found` |
+| Eliminar | `DELETE /api/products/{id}` | `204 No Content` o `404 Not Found` |
+
+`POST`, `PUT` y `DELETE` requieren `Authorization: Bearer <JWT>` de un usuario con `admin = true` en PostgreSQL. `DELETE` elimina el producto de forma permanente.
+
 ## Crear una cuenta administradora
 
 El registro asigna `admin = false`. Para dar permisos a una cuenta registrada, conéctate a `authdb` como administrador PostgreSQL:
@@ -214,7 +250,7 @@ UPDATE users SET admin = TRUE WHERE email = 'admin@example.com';
 SELECT email, admin, active FROM users WHERE email = 'admin@example.com';
 ```
 
-Comprueba que `UPDATE` indique una fila afectada y que `admin` y `active` sean `true`. Después inicia sesión con esa cuenta y usa el JWT de la respuesta en las solicitudes protegidas. Si la consulta devuelve cero filas, verifica que el email exista en `authdb`.
+Comprueba que `UPDATE` indique una fila afectada y que `admin` y `active` sean `true`. Después inicia sesión con esa cuenta y usa el JWT de la respuesta en las solicitudes protegidas, incluidos `POST`, `PUT` y `DELETE` de productos. Si la consulta devuelve cero filas, verifica que el email exista en `authdb`.
 
 ## Probar con Postman
 
@@ -236,6 +272,14 @@ Pulsa **Send** y copia el `token` de la respuesta.
 
 Pulsa **Send**. Se requiere un JWT de una cuenta que tenga `admin = true` en PostgreSQL. No confundas el token de acceso con `SECURITY_JWT_SECRET`.
 
+### Probar el CRUD de productos
+
+Para listar el catálogo, envía `GET http://localhost:7778/api/products`; no requiere token. Para crear, actualizar o eliminar, configura **Authorization → Bearer Token** con el JWT de administrador y usa:
+
+- `POST http://localhost:7778/api/products` para crear, con el JSON de producto mostrado en la sección CRUD.
+- `PUT http://localhost:7778/api/products/{id}` para reemplazar los campos de un producto.
+- `DELETE http://localhost:7778/api/products/{id}` para eliminarlo.
+
 El archivo [client.http](./client.http) contiene ejemplos equivalentes para REST Client en VS Code. Sustituye sus valores de prueba por credenciales locales.
 
 ## Persistencia y migraciones
@@ -248,6 +292,9 @@ Flyway ejecuta las migraciones en `src/main/resources/db/migration`:
 |---|---|
 | `V1__Create_user_table.sql` | Crea la tabla inicial de usuarios. |
 | `V2__Add_admin_flag.sql` | Agrega el indicador de administrador, inicialmente `false`. |
+| `V3__Create_and_seed_product_catalog.sql` | Crea `productos` y carga los 14 productos iniciales del catálogo del frontend. |
+
+La tabla de productos conserva los campos del catálogo frontend: `id`, `nombre`, `precio`, `imagen` y `descripcion`. Los productos se copian de `src/data/productos.js` de la rama `main`; las imágenes que el frontend importaba localmente se sirven mediante URL pública del repositorio. Flyway ejecuta la carga inicial una sola vez; las operaciones posteriores se realizan con la API CRUD.
 
 JPA está configurado con `spring.jpa.hibernate.ddl-auto=update` para desarrollo. Antes de usar en producción, revisa la estrategia de esquema, seguridad, secretos y permisos.
 
@@ -280,7 +327,8 @@ npm run test:coverage
 - Los valores de ejemplo de Postman y REST Client deben reemplazarse por credenciales locales de prueba.
 - Cambiar `SECURITY_JWT_SECRET` invalida los JWT emitidos anteriormente.
 - Solo el backend valida el campo `admin` de PostgreSQL para sus endpoints protegidos; el panel administrativo del frontend mantiene su estado local.
-- El backend no ofrece endpoints para productos, carrito ni pedidos.
+- El frontend todavía no consume la API de productos; su catálogo, carrito y pedidos continúan en `localStorage`.
+- El backend no ofrece endpoints para carrito ni pedidos.
 - `spring.jpa.hibernate.ddl-auto=update` y la configuración actual son para desarrollo; no se deben desplegar sin revisar y endurecer.
 
 ## Documentación relacionada

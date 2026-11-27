@@ -41,6 +41,10 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/users").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.DELETE, "/api/auth/delete/**").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.PUT, "/api/products/**").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.DELETE, "/api/products/**").hasRole("ADMIN")
 				.anyRequest().permitAll())
 			.addFilterBefore(
 				new JwtAuthenticationFilter(jwtService, userRepository),
