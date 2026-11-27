@@ -9,6 +9,22 @@ Proyecto full-stack compuesto por un frontend React/Vite y una API de autenticac
 
 Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrada y cómo ejecutar ambas aplicaciones en desarrollo local.
 
+## Contenido
+
+- [Funcionalidades](#funcionalidades)
+- [Arquitectura e integración](#arquitectura-e-integración)
+- [Flujos de autenticación y compra](#flujos-de-autenticación-y-compra)
+- [Flujo del CRUD de productos](#flujo-del-crud-de-productos)
+- [Modelo de datos](#modelo-de-datos)
+- [Tecnologías y requisitos](#tecnologías-y-requisitos)
+- [Ejecutar el proyecto completo](#ejecutar-el-proyecto-completo)
+- [API REST](#api-rest)
+- [Crear una cuenta administradora](#crear-una-cuenta-administradora)
+- [Probar con Postman](#probar-con-postman)
+- [Persistencia y migraciones](#persistencia-y-migraciones)
+- [Pruebas](#pruebas)
+- [Seguridad y limitaciones](#seguridad-y-limitaciones)
+
 ## Funcionalidades
 
 ### Frontend
@@ -30,18 +46,47 @@ Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrad
 
 ## Arquitectura e integración
 
+GitHub renderiza los diagramas Mermaid de este README automáticamente.
+
 ```mermaid
 flowchart LR
-    Browser[React + Vite<br/>localhost:5173] -->|POST register / login| API[Spring Boot<br/>localhost:7778]
-    Browser -.->|GET /api/products pendiente de integrar| API
-    API --> Auth[AuthController / AuthService]
-    Auth --> JWT[JwtService]
-    Auth --> Repo[UserRepository]
-    API --> Products[ProductController / ProductService]
-    Repo --> DB[(PostgreSQL<br/>localhost:5432/authdb)]
-    Products --> DB
-    Browser --> Local[localStorage<br/>sesión, catálogo, carrito y pedidos]
-    Admin[Postman] -->|GET /users y DELETE /delete/{email}<br/>Bearer JWT de administrador| API
+    subgraph Frontend["Frontend - rama main"]
+        Browser["Navegador"]
+        React["React + Vite<br/>localhost:5173"]
+        Session["SesionContext<br/>registro y login"]
+        Cart["CarritoContext<br/>catálogo y carrito"]
+        Storage[("localStorage<br/>sesión, productos, carrito, pedidos")]
+        Browser --> React
+        React --> Session
+        React --> Cart
+        Session --> Storage
+        Cart --> Storage
+    end
+
+    subgraph Backend["Backend - rama backend-axel"]
+        API["Spring Boot<br/>localhost:7778"]
+        Security["Spring Security<br/>JWT + roles"]
+        AuthController["AuthController"]
+        AuthService["AuthService"]
+        ProductController["ProductController"]
+        ProductService["ProductService"]
+        UserRepo["UserRepository"]
+        ProductRepo["ProductRepository"]
+        Session -->|POST /api/auth/register<br/>POST /api/auth/login| API
+        API --> Security
+        Security --> AuthController
+        Security --> ProductController
+        AuthController --> AuthService
+        ProductController --> ProductService
+        AuthService --> UserRepo
+        ProductService --> ProductRepo
+        UserRepo --> DB
+        ProductRepo --> DB
+    end
+
+    DB[("PostgreSQL<br/>localhost:5432/authdb")]
+    Cart -.->|"Actualmente localStorage<br/>GET /api/products pendiente de integrar"| ProductController
+    REST["Postman / productos.http"] -->|JWT admin para escrituras| API
 ```
 
 La URL base de la API es `http://localhost:7778/api/auth`. El frontend la lee de `VITE_API_URL`; si no se define, usa esa URL por defecto.
@@ -51,6 +96,123 @@ La integración frontend-backend actualmente cubre **registro e inicio de sesió
 El backend también expone consulta y desactivación de usuarios para administradores. Los paneles de administración del frontend trabajan con datos locales y no están conectados a esos endpoints. El rol de administrador local del frontend es independiente del campo `admin` de PostgreSQL.
 
 El formulario de registro del frontend envía solamente email y contraseña. El backend devuelve un JWT al registrar, pero el frontend solicita iniciar sesión para establecer la sesión local.
+
+## Flujos de autenticación y compra
+
+### Registro e inicio de sesión
+
+```mermaid
+sequenceDiagram
+    actor Cliente
+    participant React as Frontend React
+    participant API as Spring Boot
+    participant Auth as AuthService
+    participant DB as PostgreSQL
+    participant JWT as JwtService
+
+    Cliente->>React: Completa registro o login
+    React->>API: POST /api/auth/register o /api/auth/login
+    API->>Auth: Validar solicitud
+    Auth->>DB: Buscar o guardar usuario
+    DB-->>Auth: Usuario y contraseña codificada
+    Auth->>Auth: Verificar BCrypt
+    Auth->>JWT: Generar token firmado
+    JWT-->>Auth: JWT con email y expiración
+    Auth-->>API: Respuesta { token }
+    API-->>React: HTTP 200 y token
+    React->>React: Login guarda sesión y akuma_token
+```
+
+En registro, React muestra el resultado y pide iniciar sesión; al iniciar sesión guarda el JWT en `localStorage`. En solicitudes posteriores protegidas, el backend valida el JWT y consulta el rol actual del usuario en PostgreSQL.
+
+### Navegación, catálogo y compra actual
+
+```mermaid
+flowchart TD
+    Start([Abrir frontend]) --> Load["React carga sesión y datos locales"]
+    Load --> Catalog["Catálogo inicial: src/data/productos.js"]
+    Catalog --> Persisted{"¿Hay productos guardados<br/>en localStorage?"}
+    Persisted -->|Sí| LocalCatalog["Usar catálogo local guardado"]
+    Persisted -->|No| InitialCatalog["Usar catálogo inicial"]
+    LocalCatalog --> Browse["Ver productos y ofertas"]
+    InitialCatalog --> Browse
+    Browse --> Add["Agregar producto al carrito"]
+    Add --> Cart["Actualizar carrito en localStorage"]
+    Cart --> Checkout{"¿Inició sesión?"}
+    Checkout -->|No| Login["Ir a login"]
+    Checkout -->|Sí| Order["Guardar pedido localmente"]
+    Order --> Clear["Vaciar carrito local"]
+    ProductAPI["API /api/products"] -.->|"CRUD disponible en backend;<br/>integración con React pendiente"| Browse
+```
+
+El catálogo, el carrito y los pedidos todavía se gestionan localmente en el frontend. El CRUD de backend se puede probar con Postman o REST Client.
+
+## Flujo del CRUD de productos
+
+Las lecturas de productos son públicas. Para crear, actualizar o eliminar, el cliente debe enviar un JWT de un usuario activo con `admin = true`.
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant Client as Postman / REST Client
+    participant Security as Spring Security
+    participant JWT as JwtAuthenticationFilter
+    participant UserRepo as UserRepository
+    participant Controller as ProductController
+    participant Service as ProductService
+    participant ProductRepo as ProductRepository
+    participant DB as PostgreSQL
+
+    Admin->>Client: Enviar GET /api/products
+    Client->>Controller: GET catálogo público
+    Controller->>Service: findAll()
+    Service->>ProductRepo: findAll ordenado por ID
+    ProductRepo->>DB: SELECT productos
+    DB-->>ProductRepo: Filas de productos
+    ProductRepo-->>Service: Entidades
+    Service-->>Controller: DTOs
+    Controller-->>Client: HTTP 200 + productos
+
+    Admin->>Client: POST, PUT o DELETE con Bearer JWT
+    Client->>Security: Solicitud protegida
+    Security->>JWT: Validar token y extraer email
+    JWT->>UserRepo: Buscar usuario activo
+    UserRepo->>DB: Consultar rol admin
+    DB-->>Security: ROLE_ADMIN o ROLE_USER
+    alt Es administrador
+        Security->>Controller: Autorizar operación
+        Controller->>Service: Crear, actualizar o eliminar
+        Service->>ProductRepo: Persistir cambios
+        ProductRepo->>DB: INSERT, UPDATE o DELETE
+        DB-->>Client: HTTP 201, 200 o 204
+    else No es administrador
+        Security-->>Client: HTTP 401 o 403
+    end
+```
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+    USERS {
+        BIGINT id PK
+        VARCHAR username UK
+        VARCHAR email UK
+        VARCHAR password
+        BOOLEAN active
+        BOOLEAN admin
+    }
+
+    PRODUCTOS {
+        BIGINT id PK
+        VARCHAR nombre
+        BIGINT precio
+        VARCHAR imagen
+        TEXT descripcion
+    }
+```
+
+Los productos no tienen relación con usuarios en el esquema actual. `imagen` almacena una URL; el backend no recibe ni almacena archivos de imagen.
 
 ## Tecnologías y requisitos
 
@@ -334,5 +496,4 @@ npm run test:coverage
 ## Documentación relacionada
 
 - [README del frontend en la rama `main`](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/README.md)
-- [Diagrama de arquitectura del frontend](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/diagrama_arquitectura.md)
-- [Diagrama de flujo del frontend](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/diagrama_de_flujo.md)
+- [Catálogo original de productos del frontend](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/src/data/productos.js)
