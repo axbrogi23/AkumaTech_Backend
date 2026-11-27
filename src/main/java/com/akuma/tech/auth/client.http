@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:7778/api/auth
+
+### Registrar usuario semilla (Haz este primero)
+
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "axel@duocuc.cl",
+  "password": "axel123"
+}
+
+### Login usuario semilla
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "axel@duocuc.cl",
+  "password": "axel123"
+}

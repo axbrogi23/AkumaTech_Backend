@@ -1,0 +1,32 @@
+@baseUrl = http://localhost:7778/api/auth
+@email = admin-prueba@example.com
+@password = AdminPrueba123!
+@emailToDeactivate = usuario-prueba@example.com 
+
+### Registrar usuario (usa un correo nuevo)
+# @name register
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Iniciar sesión (usa una cuenta registrada)
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Listar usuarios (requiere que la cuenta de @email tenga admin=true en PostgreSQL)
+GET {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Desactivar un usuario (opcional; usa solo una cuenta de prueba)
+DELETE {{baseUrl}}/delete/{{emailToDeactivate}}
+Authorization: Bearer {{login.response.body.$.token}}
