@@ -5,7 +5,7 @@ Proyecto full-stack compuesto por un frontend React/Vite y una API de autenticac
 | Rama | Aplicación |
 |---|---|
 | [`main`](https://github.com/axbrogi23/AkumaTech_SpringBoot/tree/main) | Frontend React |
-| [`backend-axel`](https://github.com/axbrogi23/AkumaTech_SpringBoot/tree/backend-axel) | API Spring Boot |
+| [`backend`](https://github.com/axbrogi23/AkumaTech_Backend.git) | API Spring Boot |
 
 Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrada y cómo ejecutar ambas aplicaciones en desarrollo local.
 
