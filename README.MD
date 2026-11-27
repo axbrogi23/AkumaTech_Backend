@@ -238,7 +238,7 @@ Requisitos de desarrollo:
 Clona cada rama en una carpeta separada:
 
 ```powershell
-git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_SpringBoot.git AkumaTech-frontend
+git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_Frontend
 git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_Backend
 ```
 
