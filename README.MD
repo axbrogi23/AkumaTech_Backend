@@ -299,11 +299,7 @@ $env:SPRING_FLYWAY_URL = "jdbc:postgresql://localhost:5432/authdb"
 $env:SPRING_FLYWAY_USER = "authuser"
 $env:SPRING_FLYWAY_PASSWORD = 'CLAVE_DE_AUTHUSER'
 
-$bytes = New-Object byte[] 32
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($bytes)
-$env:SECURITY_JWT_SECRET = [Convert]::ToBase64String($bytes)
-$rng.Dispose()
+$env:SECURITY_JWT_SECRET = (New-Guid).ToString() + (New-Guid).ToString() + (New-Guid).ToString()
 
 .\gradlew.bat bootRun
 ```
