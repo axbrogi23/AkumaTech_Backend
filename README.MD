@@ -1,95 +1,127 @@
-# AkumaTech - Backend de autenticación
+# AkumaTech - Tienda gamer
 
-API REST de autenticación y administración de usuarios, desarrollada con Spring Boot, Spring Security y PostgreSQL.
+Proyecto full-stack compuesto por un frontend React/Vite y una API de autenticación Spring Boot. El repositorio de GitHub separa ambas aplicaciones en ramas:
+
+| Rama | Aplicación |
+|---|---|
+| [`main`](https://github.com/axbrogi23/AkumaTech_SpringBoot/tree/main) | Frontend React |
+| [`backend-axel`](https://github.com/axbrogi23/AkumaTech_SpringBoot/tree/backend-axel) | API Spring Boot |
+
+Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrada y cómo ejecutar ambas aplicaciones en desarrollo local.
 
 ## Funcionalidades
 
+### Frontend
+
+- Catálogo, ofertas, carrito, descuentos y modalidades de envío.
+- Registro e inicio de sesión conectados a la API.
+- Historial y reposición de pedidos.
+- Paneles de administración para datos locales del navegador.
+- Persistencia de sesión, catálogo, carrito y pedidos en `localStorage`.
+
+### Backend
+
 - Registro e inicio de sesión con email y contraseña.
-- Contraseñas almacenadas con BCrypt.
+- Contraseñas codificadas con BCrypt.
 - Emisión de JWT con expiración de 24 horas.
-- Consulta de usuarios y desactivación lógica, disponibles solo para administradores.
-- Migraciones de base de datos gestionadas por Flyway.
+- Consulta de usuarios y desactivación lógica, protegidas para administradores.
+- Persistencia de usuarios en PostgreSQL y migraciones con Flyway.
 
-El backend solo guarda usuarios. No incluye endpoints para productos, carrito ni pedidos.
+## Arquitectura e integración
 
-## Contenido
+```mermaid
+flowchart LR
+    Browser[React + Vite<br/>localhost:5173] -->|POST register / login| API[Spring Boot<br/>localhost:7778]
+    API --> Auth[AuthController / AuthService]
+    Auth --> JWT[JwtService]
+    Auth --> Repo[UserRepository]
+    Repo --> DB[(PostgreSQL<br/>localhost:5432/authdb)]
+    Browser --> Local[localStorage<br/>sesión, catálogo, carrito y pedidos]
+    Admin[Postman] -->|GET /users y DELETE /delete/{email}<br/>Bearer JWT de administrador| API
+```
 
-- [Funcionalidades](#funcionalidades)
-- [Tecnologías y requisitos](#tecnologías-y-requisitos)
-- [Iniciar PostgreSQL](#iniciar-postgresql)
-- [Configuración de PostgreSQL](#configuración-de-postgresql)
-- [Variables de entorno](#variables-de-entorno)
-- [Iniciar el backend](#iniciar-el-backend)
-- [API](#api)
-- [Crear una cuenta administradora](#crear-una-cuenta-administradora)
-- [Probar con Postman](#probar-con-postman)
-- [Persistencia y migraciones](#persistencia-y-migraciones)
-- [Pruebas](#pruebas)
-- [Estructura](#estructura)
-- [Seguridad y limitaciones](#seguridad-y-limitaciones)
+La URL base de la API es `http://localhost:7778/api/auth`. El frontend la lee de `VITE_API_URL`; si no se define, usa esa URL por defecto.
+
+La integración frontend-backend actualmente cubre **registro e inicio de sesión**. El frontend guarda el JWT recibido al iniciar sesión. Aunque el backend también expone consulta y desactivación de usuarios para administradores, esas operaciones se prueban directamente con Postman; los paneles del frontend trabajan con datos locales y no están conectados a esos endpoints. El rol de administrador local del frontend es independiente del campo `admin` de PostgreSQL.
+
+El formulario de registro del frontend envía solamente email y contraseña. El backend devuelve un JWT al registrar, pero el frontend solicita iniciar sesión para establecer la sesión local.
 
 ## Tecnologías y requisitos
 
 | Área | Tecnología |
 |---|---|
-| Backend | Java 27, Spring Boot 4.1.2, Gradle Wrapper 9.9.1 |
-| API y seguridad | Spring MVC, Spring Security, BCrypt, JJWT 0.12.6 |
+| Frontend | React 19, JavaScript, Vite 8 |
+| Estado y persistencia frontend | React Context, `localStorage` |
+| Pruebas frontend | Vitest, Testing Library, jest-axe |
+| Backend | Java 27, Spring Boot 4.1.2 |
+| Build backend | Gradle Wrapper 9.9.1 |
+| Seguridad | Spring Security, BCrypt, JJWT 0.12.6 |
 | Base de datos | PostgreSQL, Spring Data JPA, Flyway |
 
-Requisitos para desarrollo local:
+Requisitos de desarrollo:
 
 - JDK 27.
-- PostgreSQL local, puerto `5432`.
-- Postman (opcional, para probar la API).
+- Node.js y npm compatibles con la versión de Vite declarada en `package.json`.
+- PostgreSQL local en el puerto `5432` (valor predeterminado del backend).
+- Postman es opcional; también está disponible `client.http` para REST Client en VS Code.
 
-## Iniciar PostgreSQL
+## Clonar las aplicaciones
 
-En Windows, comprueba el nombre y estado del servicio desde PowerShell:
+Clona cada rama en una carpeta separada:
+
+```powershell
+git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_SpringBoot.git AkumaTech-frontend
+git clone --branch backend-axel --single-branch https://github.com/axbrogi23/AkumaTech_SpringBoot.git AkumaTech-backend
+```
+
+## Ejecutar el proyecto completo
+
+Inicia los componentes en este orden: PostgreSQL, backend y frontend. Mantén una terminal abierta para el backend y otra para el frontend.
+
+### 1. Iniciar PostgreSQL en Windows
+
+Desde PowerShell, consulta el servicio instalado:
 
 ```powershell
 Get-Service *postgres*
 ```
 
-Si está detenido, inícialo usando el nombre que te haya mostrado el comando:
+Si está detenido, inícialo usando el nombre exacto que devolvió el comando:
 
 ```powershell
 Start-Service -Name "NOMBRE_DEL_SERVICIO"
 ```
 
-Si el servicio ya está en estado `Running`, continúa con la configuración de la base.
+Si ya aparece como `Running`, continúa. El servidor debe aceptar conexiones en `localhost:5432`.
 
-## Configuración de PostgreSQL
+### 2. Crear la base de datos y el usuario
 
-La aplicación espera la base `authdb` y el rol `authuser`. Esta configuración se realiza una sola vez. Conéctate como administrador de PostgreSQL a la base `postgres`:
+Este paso se realiza una sola vez. Conéctate como administrador a la base administrativa `postgres`:
 
 ```powershell
 psql -h localhost -p 5432 -U postgres -d postgres
 ```
 
-En `psql`, crea el rol y la base de datos, usando una contraseña nueva y segura:
+En `psql`, crea el rol y la base de datos. Reemplaza el marcador por una contraseña nueva y segura:
 
 ```sql
-CREATE ROLE authuser WITH LOGIN PASSWORD 'CAMBIA_ESTA_CLAVE';
+CREATE ROLE authuser WITH LOGIN PASSWORD 'CLAVE_NUEVA';
 CREATE DATABASE authdb OWNER authuser;
 ```
 
-Si el rol ya existe, no repitas `CREATE ROLE`; puedes cambiar su contraseña con:
+Si el rol o la base ya existen, no vuelvas a ejecutar su comando `CREATE`. Para cambiar la contraseña de un rol existente:
 
 ```sql
-ALTER ROLE authuser WITH LOGIN PASSWORD 'CAMBIA_ESTA_CLAVE';
+ALTER ROLE authuser WITH LOGIN PASSWORD 'CLAVE_NUEVA';
 ```
 
-Si la base ya existe, no repitas `CREATE DATABASE`. Si PowerShell no reconoce `psql`, ejecútalo desde la carpeta `bin` de PostgreSQL o utiliza la ruta completa a `psql.exe`. También puedes ejecutar el SQL desde pgAdmin 4 Query Tool, conectado a la base `postgres`; ejecuta `CREATE DATABASE` como una sentencia independiente.
+También puedes ejecutar estas sentencias desde pgAdmin 4 Query Tool conectado a `postgres`. Ejecuta `CREATE DATABASE` como una sentencia independiente. Si PowerShell no reconoce `psql`, usa la ruta completa a `psql.exe` o pgAdmin.
 
-Para comprobar las bases existentes desde `psql`:
+Flyway aplica las migraciones de tablas al iniciar el backend. Registra primero la cuenta que deseas promover a administradora y sigue la sección [Crear una cuenta administradora](#crear-una-cuenta-administradora).
 
-```sql
-SELECT datname FROM pg_database ORDER BY datname;
-```
+### 3. Configurar e iniciar el backend
 
-## Variables de entorno
-
-`application.properties` no contiene contraseñas. En PowerShell, configura las variables en la misma terminal desde la que ejecutarás Gradle. Reemplaza el marcador por la contraseña del rol `authuser`:
+Abre PowerShell en la carpeta `AkumaTech-backend`. Configura las variables en esa misma terminal; usa la contraseña del rol PostgreSQL `authuser`:
 
 ```powershell
 $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/authdb"
@@ -104,43 +136,52 @@ $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($bytes)
 $env:SECURITY_JWT_SECRET = [Convert]::ToBase64String($bytes)
 $rng.Dispose()
-```
 
-`SECURITY_JWT_SECRET` es la clave con la que el backend firma los JWT; no es el token que se envía en Postman. El ejemplo genera una clave aleatoria de desarrollo. Si generas una clave distinta al reiniciar, inicia sesión otra vez para obtener un token válido.
-
-## Iniciar el backend
-
-Desde la carpeta del proyecto, en la misma terminal donde configuraste las variables:
-
-```powershell
 .\gradlew.bat bootRun
 ```
 
-La API queda disponible en `http://localhost:7778`. Deja la terminal abierta mientras la utilizas. Para detener Spring Boot, pulsa `Ctrl + C`.
+La API queda disponible en `http://localhost:7778`. Deja la terminal abierta. Para detener Spring Boot, pulsa `Ctrl + C`.
 
-## API
+`SECURITY_JWT_SECRET` es la clave interna que firma los JWT; no es el token de acceso ni la contraseña de PostgreSQL. El ejemplo genera una nueva clave de desarrollo. Si la clave cambia al reiniciar, inicia sesión otra vez para obtener un token válido. Las variables de PowerShell solo se mantienen en la terminal donde fueron definidas.
 
-Base URL local: `http://localhost:7778/api/auth`
+### 4. Configurar e iniciar el frontend
+
+Abre otra terminal en `AkumaTech-frontend`, instala dependencias e inicia Vite:
+
+```powershell
+npm ci
+npm run dev
+```
+
+Vite muestra la dirección local, normalmente `http://localhost:5173`. Por defecto, el frontend se conecta a `http://localhost:7778/api/auth`. Para sobrescribirla, crea `.env.local` en la raíz del frontend:
+
+```env
+VITE_API_URL=http://localhost:7778/api/auth
+```
+
+El backend permite CORS para `localhost` y `127.0.0.1` en los puertos `5173` y `4173`.
+
+## API REST
+
+URL base: `http://localhost:7778/api/auth`
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | `POST` | `/register` | Público | Registra un usuario y devuelve un JWT. |
 | `POST` | `/login` | Público | Valida credenciales y devuelve un JWT. |
-| `GET` | `/users` | Solo administrador | Lista `id`, `username`, `email` y `active`. |
-| `DELETE` | `/delete/{email}` | Solo administrador | Desactiva al usuario; no borra el registro. |
+| `GET` | `/users` | Administrador | Devuelve usuarios y su estado activo. |
+| `DELETE` | `/delete/{email}` | Administrador | Desactiva al usuario sin borrar el registro. |
 
-### Registro y login
-
-Ambos endpoints reciben un JSON como este:
+Registro e inicio de sesión reciben:
 
 ```json
 {
   "email": "usuario@example.com",
-  "password": "CambiarEstaClave123!"
+  "password": "CONTRASENA_DE_LA_CUENTA"
 }
 ```
 
-Respuesta satisfactoria:
+Una respuesta satisfactoria de registro o login contiene:
 
 ```json
 {
@@ -150,120 +191,100 @@ Respuesta satisfactoria:
 
 Respuestas habituales:
 
-| Código | Situación |
+| Código | Significado |
 |---|---|
-| `200` | Operación completada y respuesta con token o listado. |
-| `401` | Falta un token válido o las credenciales de login no coinciden. |
-| `403` | La cuenta autenticada no tiene rol administrador. |
-| `404` | No existe un usuario activo con el correo indicado para desactivación. |
-| `409` | El correo ya está registrado. |
+| `200` | Solicitud completada. |
+| `401` | Credenciales de login incorrectas o token ausente/inválido. |
+| `403` | Usuario autenticado sin permisos de administrador. |
+| `404` | No se encontró un usuario activo para desactivar. |
+| `409` | El email ya está registrado. |
 
 ## Crear una cuenta administradora
 
-El registro crea siempre una cuenta normal. Para promover una cuenta ya registrada, conéctate a `authdb` como administrador de PostgreSQL:
+El registro asigna `admin = false`. Para dar permisos a una cuenta registrada, conéctate a `authdb` como administrador PostgreSQL:
 
 ```powershell
 psql -h localhost -p 5432 -U postgres -d authdb
 ```
 
-En `psql`, marca la cuenta:
+En `psql`, marca la cuenta usando su email:
 
 ```sql
 UPDATE users SET admin = TRUE WHERE email = 'admin@example.com';
 SELECT email, admin, active FROM users WHERE email = 'admin@example.com';
 ```
 
-La actualización debe indicar `UPDATE 1`; verifica que `admin` y `active` sean `true`. Después inicia sesión en Postman y usa el JWT de la respuesta para las solicitudes protegidas. Si `UPDATE 0` no actualizó filas, comprueba que el email exista en `authdb`.
-
-El endpoint de usuarios devuelve todos los registros, incluidos los desactivados, e indica el estado `active`. Nunca devuelve contraseñas.
+Comprueba que `UPDATE` indique una fila afectada y que `admin` y `active` sean `true`. Después inicia sesión con esa cuenta y usa el JWT de la respuesta en las solicitudes protegidas. Si la consulta devuelve cero filas, verifica que el email exista en `authdb`.
 
 ## Probar con Postman
 
-Importa [AkumaTech - Autenticacion.postman_collection.json](./AkumaTech%20-%20Autenticacion.postman_collection.json) desde **Import → Files**, o crea las solicitudes manualmente. La colección incluye valores de prueba: reemplázalos por credenciales de desarrollo propias antes de usarla y no compartas contraseñas ni tokens.
+Importa [AkumaTech - Autenticacion.postman_collection.json](./AkumaTech%20-%20Autenticacion.postman_collection.json) desde **Import → Files**, o crea estas solicitudes manualmente. La colección contiene valores de ejemplo: sustitúyelos por credenciales de prueba propias y no compartas credenciales ni tokens.
 
 ### Iniciar sesión
 
 - Método: `POST`
 - URL: `http://localhost:7778/api/auth/login`
-- En **Body → raw → JSON**:
+- En **Body → raw → JSON**, envía el email y contraseña de una cuenta registrada.
 
-```json
-{
-  "email": "admin@example.com",
-  "password": "CONTRASENA_DE_LA_CUENTA"
-}
-```
-
-Pulsa **Send** y copia el valor `token` de la respuesta. Esta es la contraseña de la cuenta de la aplicación, no la contraseña de PostgreSQL.
+Pulsa **Send** y copia el `token` de la respuesta.
 
 ### Obtener usuarios
 
 - Método: `GET`
 - URL: `http://localhost:7778/api/auth/users`
-- En **Authorization**, selecciona **Bearer Token** y pega el token obtenido en el login, sin comillas.
+- En **Authorization**, selecciona **Bearer Token** y pega el token sin comillas.
 
-Pulsa **Send**. La respuesta esperada es `200 OK`. Para desactivar un usuario, envía `DELETE http://localhost:7778/api/auth/delete/{email}` usando también un token de administrador.
+Pulsa **Send**. Se requiere un JWT de una cuenta que tenga `admin = true` en PostgreSQL. No confundas el token de acceso con `SECURITY_JWT_SECRET`.
 
-El archivo [client.http](./client.http) contiene solicitudes equivalentes para la extensión REST Client de VS Code. Sustituye sus valores de prueba por credenciales de desarrollo y no compartas tokens.
+El archivo [client.http](./client.http) contiene ejemplos equivalentes para REST Client en VS Code. Sustituye sus valores de prueba por credenciales locales.
 
 ## Persistencia y migraciones
 
-Los usuarios se guardan en la tabla `users`. El backend almacena identificador, nombre de usuario, correo, contraseña codificada, estado activo y si la cuenta es administradora. Durante el registro, el correo también se asigna como nombre de usuario.
+Los usuarios se guardan en la tabla `users`. El backend almacena identificador, nombre de usuario, email, contraseña codificada, estado activo y el indicador de administrador. El email también se usa como nombre de usuario.
 
 Flyway ejecuta las migraciones en `src/main/resources/db/migration`:
 
 | Archivo | Cambio |
 |---|---|
 | `V1__Create_user_table.sql` | Crea la tabla inicial de usuarios. |
-| `V2__Add_admin_flag.sql` | Agrega el indicador de administrador con valor inicial `false`. |
+| `V2__Add_admin_flag.sql` | Agrega el indicador de administrador, inicialmente `false`. |
 
-Los archivos deben seguir la convención `V<N>__<descripcion>.sql`. Flyway aplica las migraciones al iniciar la aplicación. JPA está configurado localmente con `spring.jpa.hibernate.ddl-auto=update`; para producción, utiliza migraciones revisadas y una estrategia de esquema controlada.
+JPA está configurado con `spring.jpa.hibernate.ddl-auto=update` para desarrollo. Antes de usar en producción, revisa la estrategia de esquema, seguridad, secretos y permisos.
+
+El frontend guarda sesión, token, catálogo, carrito y pedidos en `localStorage`; el catálogo, carrito y pedidos aún no se sincronizan con el backend.
 
 ## Pruebas
+
+### Backend
+
+Desde `AkumaTech-backend`, configura las variables requeridas para PostgreSQL y ejecuta:
 
 ```powershell
 .\gradlew.bat test
 ```
 
-Las pruebas del backend requieren PostgreSQL y las variables de entorno configuradas.
+### Frontend
 
-## Estructura
+Desde `AkumaTech-frontend`:
 
-```text
-src/
-├── main/
-│   ├── java/com/akuma/tech/
-│   │   ├── TechApplication.java
-│   │   └── auth/
-│   │       ├── config/
-│   │       │   ├── JwtAuthenticationFilter.java
-│   │       │   └── SecurityConfig.java
-│   │       ├── controller/AuthController.java
-│   │       ├── dto/
-│   │       │   ├── AuthResponse.java
-│   │       │   ├── LoginRequest.java
-│   │       │   ├── RegisterRequest.java
-│   │       │   └── UserResponse.java
-│   │       ├── model/User.java
-│   │       ├── repository/UserRepository.java
-│   │       └── service/
-│   │           ├── AuthService.java
-│   │           └── JwtService.java
-│   └── resources/
-│       ├── application.properties
-│       └── db/migration/
-│           ├── V1__Create_user_table.sql
-│           └── V2__Add_admin_flag.sql
-└── test/java/com/akuma/tech/
-    ├── TechApplicationTests.java
-    └── auth/config/JwtAuthenticationFilterTest.java
+```powershell
+npm test
+npm run lint
+npm run build
+npm run test:coverage
 ```
 
 ## Seguridad y limitaciones
 
-- Solo registro y login son públicos. Listado y desactivación requieren JWT válido de una cuenta administradora.
-- El rol admin se asigna manualmente en PostgreSQL; no hay endpoint para cambiar roles.
-- El backend no implementa API de productos, carrito ni pedidos.
-- `spring.jpa.hibernate.ddl-auto=update` es para desarrollo local; no es una estrategia recomendada para producción.
-- No guardes contraseñas, tokens ni secretos reales en el repositorio ni los compartas en capturas.
-- Antes de desplegar, configura secretos fuera del repositorio, usa HTTPS y revisa CORS y los permisos por endpoint.
+- No guardes contraseñas, tokens ni secretos reales en el repositorio, archivos de ejemplo o capturas.
+- Los valores de ejemplo de Postman y REST Client deben reemplazarse por credenciales locales de prueba.
+- Cambiar `SECURITY_JWT_SECRET` invalida los JWT emitidos anteriormente.
+- Solo el backend valida el campo `admin` de PostgreSQL para sus endpoints protegidos; el panel administrativo del frontend mantiene su estado local.
+- El backend no ofrece endpoints para productos, carrito ni pedidos.
+- `spring.jpa.hibernate.ddl-auto=update` y la configuración actual son para desarrollo; no se deben desplegar sin revisar y endurecer.
+
+## Documentación relacionada
+
+- [README del frontend en la rama `main`](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/README.md)
+- [Diagrama de arquitectura del frontend](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/diagrama_arquitectura.md)
+- [Diagrama de flujo del frontend](https://github.com/axbrogi23/AkumaTech_SpringBoot/blob/main/diagrama_de_flujo.md)
