@@ -239,7 +239,7 @@ Clona cada rama en una carpeta separada:
 
 ```powershell
 git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_SpringBoot.git AkumaTech-frontend
-git clone --branch backend-axel --single-branch https://github.com/axbrogi23/AkumaTech_SpringBoot.git AkumaTech-backend
+git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_Backend
 ```
 
 ## Ejecutar el proyecto completo
