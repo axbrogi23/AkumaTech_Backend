@@ -256,6 +256,16 @@ La primera compilación descarga las imágenes y dependencias, así que requiere
 
 Los valores predeterminados son solo para desarrollo local, no para producción. Si quieres personalizarlos, puedes crear un `.env` usando `.env.example`; no es necesario para ejecutar el proyecto.
 
+### Alternativa: iniciar el backend con Gradle
+
+Como alternativa, puedes iniciar todo con Gradle. Esta opción requiere JDK 27 y Docker Desktop. Desde PowerShell, en la raíz del repositorio, ejecuta:
+
+```powershell
+\.\gradlew.bat bootRun
+```
+
+Gradle inicia PostgreSQL en Docker, espera a que esté listo y luego ejecuta el backend en el equipo. Si el backend ya estaba en Docker, Gradle lo detiene para liberar el puerto. No necesitas crear `.env`; si existe, Gradle utiliza sus valores. Pulsa `Ctrl+C` para detener el backend. Para volver al modo completamente Docker, ejecuta `docker compose up -d`.
+
 Para detener los servicios sin borrar los datos:
 
 ```powershell

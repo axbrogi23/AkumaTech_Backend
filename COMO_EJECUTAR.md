@@ -27,6 +27,16 @@ Eso construye y levanta el backend y PostgreSQL juntos. No hace falta crear `.en
 
 La primera construcción necesita internet y puede tardar unos minutos. Para personalizar la contraseña de la base de datos o la clave JWT, copia opcionalmente `.env.example` como `.env` y edita los valores.
 
+## Alternativa: ejecutar el backend con Gradle
+
+También puedes iniciar el backend con un único comando. Esta opción requiere JDK 27 y Docker Desktop. Desde PowerShell, en la raíz del repositorio, ejecuta:
+
+```powershell
+\.\gradlew.bat bootRun
+```
+
+Gradle inicia PostgreSQL en Docker, espera a que esté listo y luego ejecuta Spring Boot en el equipo. Si el backend estaba ejecutándose en Docker, lo detiene automáticamente para liberar el puerto `7778`. No necesitas crear `.env`; si existe, Gradle usa sus valores. Pulsa `Ctrl+C` para detener el backend.
+
 Comprueba el estado:
 
 ```powershell

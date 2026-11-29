@@ -49,3 +49,67 @@ tasks.named('test') {
 tasks.named('bootJar') {
 	archiveFileName = 'app.jar'
 }
+
+def loadLocalEnvironment = {
+	def values = [:]
+	def envFile = rootProject.file('.env')
+
+	if (envFile.isFile()) {
+		envFile.eachLine('UTF-8') { line ->
+			def entry = line.trim()
+			if (entry && !entry.startsWith('#')) {
+				def separator = entry.indexOf('=')
+				if (separator <= 0) {
+					throw new GradleException("Invalid entry in .env: ${entry}")
+				}
+
+				def key = entry.substring(0, separator).trim()
+				def value = entry.substring(separator + 1).trim()
+				if (value.length() >= 2 &&
+					((value.startsWith('"') && value.endsWith('"')) ||
+						(value.startsWith("'") && value.endsWith("'")))) {
+					value = value.substring(1, value.length() - 1)
+				}
+				values[key] = value
+			}
+		}
+	}
+
+	values
+}
+
+tasks.register('stopComposeBackend', Exec) {
+	group = 'application'
+	description = 'Stops the Docker backend so bootRun can use port 7778.'
+	workingDir rootProject.projectDir
+	commandLine 'docker', 'compose', 'stop', 'backend'
+}
+
+tasks.register('startComposePostgres', Exec) {
+	group = 'application'
+	description = 'Starts PostgreSQL in Docker and waits until it is healthy.'
+	dependsOn 'stopComposeBackend'
+	workingDir rootProject.projectDir
+	commandLine 'docker', 'compose', 'up', '-d', '--wait', 'postgres'
+}
+
+tasks.named('bootRun') {
+	dependsOn 'startComposePostgres'
+	doFirst {
+		def localEnvironment = loadLocalEnvironment()
+		def databaseName = localEnvironment['POSTGRES_DB'] ?: 'authdb'
+		def databaseUser = localEnvironment['POSTGRES_USER'] ?: 'authuser'
+		def databasePassword = localEnvironment['POSTGRES_PASSWORD'] ?: 'akumatech-local-dev-password'
+		def databasePort = localEnvironment['POSTGRES_PORT'] ?: '5433'
+		def jwtSecret = localEnvironment['SECURITY_JWT_SECRET'] ?:
+			'akumatech-local-development-jwt-signing-key-not-for-production'
+
+		environment 'SPRING_DATASOURCE_URL', "jdbc:postgresql://localhost:${databasePort}/${databaseName}"
+		environment 'SPRING_DATASOURCE_USERNAME', databaseUser
+		environment 'SPRING_DATASOURCE_PASSWORD', databasePassword
+		environment 'SPRING_FLYWAY_URL', "jdbc:postgresql://localhost:${databasePort}/${databaseName}"
+		environment 'SPRING_FLYWAY_USER', databaseUser
+		environment 'SPRING_FLYWAY_PASSWORD', databasePassword
+		environment 'SECURITY_JWT_SECRET', jwtSecret
+	}
+}
