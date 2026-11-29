@@ -1,0 +1,8 @@
+.env
+.git
+.gradle
+build
+.idea
+.vscode
+*.iml
+src/test

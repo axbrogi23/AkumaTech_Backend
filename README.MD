@@ -228,9 +228,8 @@ Los productos no tienen relación con usuarios en el esquema actual. `imagen` al
 
 Requisitos de desarrollo:
 
-- JDK 27.
+- Docker Desktop con Docker Compose para iniciar el backend y PostgreSQL.
 - Node.js y npm compatibles con la versión de Vite declarada en `package.json`.
-- PostgreSQL local en el puerto `5432` (valor predeterminado del backend).
 - Postman es opcional; también está disponible `client.http` para REST Client en VS Code.
 
 ## Clonar las aplicaciones
@@ -242,73 +241,30 @@ git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_S
 git clone --branch main --single-branch https://github.com/axbrogi23/AkumaTech_Backend
 ```
 
-## Ejecutar el proyecto completo
+## Iniciar el backend y PostgreSQL
 
-Inicia los componentes en este orden: PostgreSQL, backend y frontend. Mantén una terminal abierta para el backend y otra para el frontend.
+Docker Compose inicia ambos servicios con valores locales de desarrollo. No necesitas instalar Java, Gradle ni PostgreSQL, ni crear un archivo `.env`.
 
-### 1. Iniciar PostgreSQL en Windows
-
-Desde PowerShell, consulta el servicio instalado:
+Desde PowerShell, en la carpeta del backend:
 
 ```powershell
-Get-Service *postgres*
+docker compose up --build -d
+docker compose ps
 ```
 
-Si está detenido, inícialo usando el nombre exacto que devolvió el comando:
+La primera compilación descarga las imágenes y dependencias, así que requiere internet y puede tardar unos minutos. La API queda disponible en `http://localhost:7778`; Compose espera a que PostgreSQL esté listo antes de iniciar el backend. Los puertos se publican solo en `localhost`. Para ver los registros, ejecuta `docker compose logs -f backend` y pulsa `Ctrl+C` para salir de ellos.
+
+Los valores predeterminados son solo para desarrollo local, no para producción. Si quieres personalizarlos, puedes crear un `.env` usando `.env.example`; no es necesario para ejecutar el proyecto.
+
+Para detener los servicios sin borrar los datos:
 
 ```powershell
-Start-Service -Name "NOMBRE_DEL_SERVICIO"
+docker compose down
 ```
 
-Si ya aparece como `Running`, continúa. El servidor debe aceptar conexiones en `localhost:5432`.
+Los datos de PostgreSQL permanecen en un volumen. No uses `docker compose down -v` salvo que quieras borrarlos permanentemente. Para reconstruir la imagen después de cambiar código, ejecuta otra vez `docker compose up --build -d`.
 
-### 2. Crear la base de datos y el usuario
-
-Este paso se realiza una sola vez. Conéctate como administrador a la base administrativa `postgres`:
-
-```powershell
-psql -h localhost -p 5432 -U postgres -d postgres
-```
-
-En `psql`, crea el rol y la base de datos. Reemplaza el marcador por una contraseña nueva y segura:
-
-```sql
-CREATE ROLE authuser WITH LOGIN PASSWORD 'CLAVE_NUEVA';
-CREATE DATABASE authdb OWNER authuser;
-```
-
-Si el rol o la base ya existen, no vuelvas a ejecutar su comando `CREATE`. Para cambiar la contraseña de un rol existente:
-
-```sql
-ALTER ROLE authuser WITH LOGIN PASSWORD 'CLAVE_NUEVA';
-```
-
-También puedes ejecutar estas sentencias desde pgAdmin 4 Query Tool conectado a `postgres`. Ejecuta `CREATE DATABASE` como una sentencia independiente. Si PowerShell no reconoce `psql`, usa la ruta completa a `psql.exe` o pgAdmin.
-
-Flyway aplica las migraciones de tablas al iniciar el backend. Registra primero la cuenta que deseas promover a administradora y sigue la sección [Crear una cuenta administradora](#crear-una-cuenta-administradora).
-
-### 3. Configurar e iniciar el backend
-
-Abre PowerShell en la carpeta `AkumaTech-backend`. Configura las variables en esa misma terminal; usa la contraseña del rol PostgreSQL `authuser`:
-
-```powershell
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/authdb"
-$env:SPRING_DATASOURCE_USERNAME = "authuser"
-$env:SPRING_DATASOURCE_PASSWORD = 'CLAVE_DE_AUTHUSER'
-$env:SPRING_FLYWAY_URL = "jdbc:postgresql://localhost:5432/authdb"
-$env:SPRING_FLYWAY_USER = "authuser"
-$env:SPRING_FLYWAY_PASSWORD = 'CLAVE_DE_AUTHUSER'
-
-$env:SECURITY_JWT_SECRET = (New-Guid).ToString() + (New-Guid).ToString() + (New-Guid).ToString()
-
-.\gradlew.bat bootRun
-```
-
-La API queda disponible en `http://localhost:7778`. Deja la terminal abierta. Para detener Spring Boot, pulsa `Ctrl + C`.
-
-`SECURITY_JWT_SECRET` es la clave interna que firma los JWT; no es el token de acceso ni la contraseña de PostgreSQL. El ejemplo genera una nueva clave de desarrollo. Si la clave cambia al reiniciar, inicia sesión otra vez para obtener un token válido. Las variables de PowerShell solo se mantienen en la terminal donde fueron definidas.
-
-### 4. Configurar e iniciar el frontend
+### Iniciar el frontend
 
 Abre otra terminal en `AkumaTech-frontend`, instala dependencias e inicia Vite:
 
@@ -395,10 +351,10 @@ Las rutas de productos usan el prefijo `http://localhost:7778/api/products`. El 
 
 ## Crear una cuenta administradora
 
-El registro asigna `admin = false`. Para dar permisos a una cuenta registrada, conéctate a `authdb` como administrador PostgreSQL:
+El registro asigna `admin = false`. Para dar permisos a una cuenta registrada, abre `psql` dentro del contenedor PostgreSQL:
 
 ```powershell
-psql -h localhost -p 5432 -U postgres -d authdb
+docker compose exec postgres psql -U authuser -d authdb
 ```
 
 En `psql`, marca la cuenta usando su email:
@@ -462,7 +418,7 @@ El frontend guarda sesión, token, catálogo, carrito y pedidos en `localStorage
 
 ### Backend
 
-Desde `AkumaTech-backend`, configura las variables requeridas para PostgreSQL y ejecuta:
+Las pruebas con Gradle son opcionales y requieren JDK 27 en el equipo. No necesitas Java ni ejecutar Gradle para iniciar la aplicación con Docker Compose.
 
 ```powershell
 .\gradlew.bat test

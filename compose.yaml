@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-authdb}
+      POSTGRES_USER: ${POSTGRES_USER:-authuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-akumatech-local-dev-password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-authdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-authuser}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-akumatech-local-dev-password}
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-authdb}
+      SPRING_FLYWAY_USER: ${POSTGRES_USER:-authuser}
+      SPRING_FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-akumatech-local-dev-password}
+      SECURITY_JWT_SECRET: ${SECURITY_JWT_SECRET:-akumatech-local-development-jwt-signing-key-not-for-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7778:7778"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
