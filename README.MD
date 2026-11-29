@@ -261,7 +261,7 @@ Los valores predeterminados son solo para desarrollo local, no para producción.
 Como alternativa, puedes iniciar todo con Gradle. Esta opción requiere JDK 27 y Docker Desktop. Desde PowerShell, en la raíz del repositorio, ejecuta:
 
 ```powershell
-\.\gradlew.bat bootRun
+.\gradlew.bat bootRun
 ```
 
 Gradle inicia PostgreSQL en Docker, espera a que esté listo y luego ejecuta el backend en el equipo. Si el backend ya estaba en Docker, Gradle lo detiene para liberar el puerto. No necesitas crear `.env`; si existe, Gradle utiliza sus valores. Pulsa `Ctrl+C` para detener el backend. Para volver al modo completamente Docker, ejecuta `docker compose up -d`.
