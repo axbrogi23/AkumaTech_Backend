@@ -19,6 +19,7 @@ Este README, ubicado en la rama `backend-axel`, explica la arquitectura integrad
 - [Tecnologías y requisitos](#tecnologías-y-requisitos)
 - [Ejecutar el proyecto completo](#ejecutar-el-proyecto-completo)
 - [API REST](#api-rest)
+- [Documentación interactiva con Swagger](#documentación-interactiva-con-swagger)
 - [Crear una cuenta administradora](#crear-una-cuenta-administradora)
 - [Probar con Postman](#probar-con-postman)
 - [Persistencia y migraciones](#persistencia-y-migraciones)
@@ -225,6 +226,7 @@ Los productos no tienen relación con usuarios en el esquema actual. `imagen` al
 | Build backend | Gradle Wrapper 9.9.1 |
 | Seguridad | Spring Security, BCrypt, JJWT 0.12.6 |
 | Base de datos | PostgreSQL, Spring Data JPA, Flyway |
+| Documentación de API | Swagger UI mediante springdoc-openapi 3.2.1 |
 
 Requisitos de desarrollo:
 
@@ -333,6 +335,21 @@ Respuestas habituales:
 | `403` | Usuario autenticado sin permisos de administrador. |
 | `404` | No se encontró un usuario activo para desactivar. |
 | `409` | El email ya está registrado. |
+
+### Documentación interactiva con Swagger
+
+La API está documentada con **Swagger UI** usando `springdoc-openapi` 3.2.1. Con el backend en ejecución quedan disponibles:
+
+| Recurso | URL |
+|---|---|
+| Swagger UI | `http://localhost:7778/swagger-ui/index.html` |
+| Especificación OpenAPI en JSON | `http://localhost:7778/v3/api-docs` |
+
+La interfaz agrupa los endpoints por controlador (`auth-controller` y `product-controller`) e indica para cada uno el método HTTP, la ruta, los parámetros, el cuerpo esperado y los códigos de respuesta.
+
+Las operaciones marcadas como de administrador requieren token: se obtiene con `POST /api/auth/login`, se copia el valor de `token` y se pega en el botón **Authorize** de Swagger UI. El esquema `bearerAuth` agrega automáticamente la cabecera `Authorization: Bearer <token>` a las peticiones que se ejecutan desde la interfaz.
+
+La configuración de título, versión y esquema de seguridad está en `src/main/java/com/akuma/tech/config/OpenApiConfig.java`.
 
 ### CRUD de productos
 
